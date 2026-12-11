@@ -18,7 +18,7 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
     steps:
       - name: Checkout GitHub Pages repository
         uses: actions/checkout@v6
@@ -71,6 +71,64 @@ jobs:
           }
           NODE
           cp -a site/manuals source/packages/scratch-gui/build/manuals
+
+      # Keep the released Editor and its installer pinned above.
+      # The experimental eArm Editor is built independently and served only
+      # under /earm-preview/. Updating this SHA requires an explicit change.
+      - name: Checkout eArm Editor preview source
+        uses: actions/checkout@v6
+        with:
+          repository: davinichi/ESP32-Education-Editor
+          ref: 1527051ac22eaec0ed8eacb68b03b6c2fade731d
+          path: earm-source
+          persist-credentials: false
+
+      - name: Install eArm preview dependencies
+        working-directory: earm-source
+        run: npm ci
+
+      - name: Build eArm preview
+        working-directory: earm-source
+        run: npm run build
+
+      - name: Add isolated eArm preview to web build
+        run: |
+          test -f earm-source/packages/scratch-gui/build/index.html
+          test -f source/packages/scratch-gui/build/index.html
+          test ! -e source/packages/scratch-gui/build/earm-preview
+          mkdir source/packages/scratch-gui/build/earm-preview
+          cp -a earm-source/packages/scratch-gui/build/. source/packages/scratch-gui/build/earm-preview/
+          node - <<'NODE'
+          const fs = require('fs');
+          const path = require('path');
+          const root = 'source/packages/scratch-gui/build/earm-preview';
+          const index = path.join(root, 'index.html');
+          let html = fs.readFileSync(index, 'utf8');
+          // Distinguish the experimental editor in the browser tab.
+          if (!/<title>[^<]*<\/title>/i.test(html)) throw Error('Preview title missing');
+          html = html.replace(/<title>[^<]*<\/title>/i, '<title>ESP32 Education Editor - eArm Preview 1</title>');
+          fs.writeFileSync(index, html);
+          // The entry point must load its own JS, not the released root Editor.
+          const scripts = [...html.matchAll(/<script\b[^>]*\bsrc=["']([^"']+)["']/gi)];
+          const local = scripts.map(match => match[1]).filter(url => !/^(?:https?:)?\/\//i.test(url));
+          if (!local.length) throw Error('Preview script missing');
+          for (const url of local) {
+            if (url.startsWith('/') || /^[a-z]+:/i.test(url)) throw Error('Non-relative preview script: ' + url);
+            const file = path.resolve(root, url.split(/[?#]/)[0]);
+            if (!file.startsWith(path.resolve(root) + path.sep) || !fs.statSync(file).isFile()) {
+              throw Error('Invalid preview script: ' + url);
+            }
+          }
+          fs.writeFileSync(path.join(root, 'preview-info.json'), JSON.stringify({
+            editor: 'eArm Preview 1',
+            sourceCommit: '1527051ac22eaec0ed8eacb68b03b6c2fade731d',
+            requiredFirmware: '1.0.0-c3.earm.preview.2',
+            experimental: true
+          }, null, 2) + '\n');
+          NODE
+          test -f source/packages/scratch-gui/build/earm-preview/index.html
+          test -f source/packages/scratch-gui/build/firmware/index.html
+          test -f source/packages/scratch-gui/build/firmware/manifest.json
 
       - name: Disable Jekyll processing
         run: touch source/packages/scratch-gui/build/.nojekyll
