@@ -79,7 +79,7 @@ jobs:
         uses: actions/checkout@v6
         with:
           repository: davinichi/ESP32-Education-Editor
-          ref: 1527051ac22eaec0ed8eacb68b03b6c2fade731d
+          ref: 878655ad10bc67c59bc2c79a99e37cc49bd9d3f6
           path: earm-source
           persist-credentials: false
 
@@ -106,7 +106,7 @@ jobs:
           let html = fs.readFileSync(index, 'utf8');
           // Distinguish the experimental editor in the browser tab.
           if (!/<title>[^<]*<\/title>/i.test(html)) throw Error('Preview title missing');
-          html = html.replace(/<title>[^<]*<\/title>/i, '<title>ESP32 Education Editor - eArm Preview 1</title>');
+          html = html.replace(/<title>[^<]*<\/title>/i, '<title>ESP32 Education Editor - eArm Preview 2</title>');
           fs.writeFileSync(index, html);
           // The entry point must load its own JS, not the released root Editor.
           const scripts = [...html.matchAll(/<script\b[^>]*\bsrc=["']([^"']+)["']/gi)];
@@ -120,9 +120,10 @@ jobs:
             }
           }
           fs.writeFileSync(path.join(root, 'preview-info.json'), JSON.stringify({
-            editor: 'eArm Preview 1',
-            sourceCommit: '1527051ac22eaec0ed8eacb68b03b6c2fade731d',
-            requiredFirmware: '1.0.0-c3.earm.preview.2',
+            editor: 'eArm Preview 2',
+            sourceCommit: '878655ad10bc67c59bc2c79a99e37cc49bd9d3f6',
+            requiredFirmware: '1.0.0-c3.earm.preview.3',
+            supportedFirmware: ['1.0.0-c3.earm.preview.2', '1.0.0-c3.earm.preview.3'],
             experimental: true
           }, null, 2) + '\n');
           NODE
